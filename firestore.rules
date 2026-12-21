@@ -1,0 +1,621 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Reusable Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Zero-lookup admin check safe for allow list (Pillar 8 Cost-Optimization)
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'Saurabh.Neema@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isWorkshopOwner(ownerUid) {
+      return isVerifiedUser() && (request.auth.uid == ownerUid || isAdmin());
+    }
+
+    function isMetalType(val) {
+      return val == 'GOLD' || val == 'SILVER';
+    }
+
+    function isNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0 && val <= 1000000;
+    }
+
+    function isPosNumber(val) {
+      return (val is int || val is float) && val > 0 && val <= 1000000;
+    }
+
+    function isBoundedWeightDiff(val) {
+      return (val is int || val is float) && val >= -1000000 && val <= 1000000;
+    }
+
+    // --- Entity Validation Blueprints (Pillar 2) ---
+    function isValidWorkshop(data, ownerUid) {
+      return data.keys().hasAll([
+        'ownerUid', 'ownerEmail', 'companyName', 'businessAddress',
+        'mobileNumber', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerUid', 'ownerEmail', 'companyName', 'businessAddress',
+        'mobileNumber', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerUid == ownerUid &&
+      isValidId(data.ownerUid) &&
+      data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 200 &&
+      data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160 &&
+      data.businessAddress is string && data.businessAddress.size() <= 400 &&
+      data.mobileNumber is string && data.mobileNumber.size() <= 30 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidKarigar(data, ownerUid, karigarId) {
+      return data.keys().hasAll([
+        'karigarId', 'ownerUid', 'karigarUid', 'claimedInviteId', 'name',
+        'mobileNumber', 'address', 'photoDataUrl', 'whatsappNumber',
+        'emailId', 'otpActive', 'otpExpiresAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'karigarId', 'ownerUid', 'karigarUid', 'claimedInviteId', 'name',
+        'mobileNumber', 'address', 'photoDataUrl', 'whatsappNumber',
+        'emailId', 'otpActive', 'otpExpiresAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.karigarId == karigarId &&
+      data.ownerUid == ownerUid &&
+      isValidId(data.karigarId) &&
+      isValidId(data.ownerUid) &&
+      data.karigarUid is string && data.karigarUid.size() <= 128 &&
+      data.claimedInviteId is string && data.claimedInviteId.size() <= 128 &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+      data.mobileNumber is string && data.mobileNumber.size() >= 10 && data.mobileNumber.size() <= 30 &&
+      data.address is string && data.address.size() <= 400 &&
+      data.photoDataUrl is string && data.photoDataUrl.size() <= 180000 &&
+      data.whatsappNumber is string && data.whatsappNumber.size() <= 30 &&
+      data.emailId is string && data.emailId.size() <= 200 &&
+      data.otpActive is bool &&
+      data.otpExpiresAt is string && data.otpExpiresAt.size() <= 64 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidOtpInvite(data, inviteId) {
+      return data.keys().hasAll([
+        'inviteId', 'ownerUid', 'karigarId', 'companyName',
+        'expiresAt', 'consumed', 'claimedByUid', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'inviteId', 'ownerUid', 'karigarId', 'companyName',
+        'expiresAt', 'consumed', 'claimedByUid', 'createdAt', 'updatedAt'
+      ]) &&
+      data.inviteId == inviteId &&
+      data.inviteId.size() >= 32 &&
+      isValidId(data.ownerUid) &&
+      isValidId(data.karigarId) &&
+      data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160 &&
+      data.expiresAt is string && data.expiresAt.size() >= 1 && data.expiresAt.size() <= 64 &&
+      data.consumed is bool &&
+      data.claimedByUid is string && data.claimedByUid.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidDispatch(data, ownerUid, dispatchId) {
+      return data.keys().hasAll([
+        'dispatchId', 'transactionId', 'ownerUid', 'karigarId', 'karigarUid',
+        'karigarName', 'metalType', 'itemName', 'ornamentName', 'carat',
+        'issuedWeight', 'notes', 'transactionDate', 'status',
+        'karigarObservedWeight', 'weightDifference', 'karigarResponseNote',
+        'ownerResolutionNote', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'dispatchId', 'transactionId', 'ownerUid', 'karigarId', 'karigarUid',
+        'karigarName', 'metalType', 'itemName', 'ornamentName', 'carat',
+        'issuedWeight', 'notes', 'transactionDate', 'status',
+        'karigarObservedWeight', 'weightDifference', 'karigarResponseNote',
+        'ownerResolutionNote', 'createdAt', 'updatedAt'
+      ]) &&
+      data.dispatchId == dispatchId &&
+      isValidId(data.transactionId) &&
+      data.ownerUid == ownerUid &&
+      isValidId(data.karigarId) &&
+      data.karigarUid is string && data.karigarUid.size() <= 128 &&
+      data.karigarName is string && data.karigarName.size() >= 1 && data.karigarName.size() <= 140 &&
+      isMetalType(data.metalType) &&
+      data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 120 &&
+      data.ornamentName is string && data.ornamentName.size() <= 140 &&
+      data.carat is string && data.carat.size() >= 1 && data.carat.size() <= 60 &&
+      isPosNumber(data.issuedWeight) &&
+      data.notes is string && data.notes.size() <= 500 &&
+      data.transactionDate is string && data.transactionDate.size() >= 8 && data.transactionDate.size() <= 20 &&
+      (
+        data.status == 'PENDING_ACCEPTANCE' ||
+        data.status == 'ACCEPTED' ||
+        data.status == 'REJECTED' ||
+        data.status == 'WEIGHT_DIFF_REQUESTED' ||
+        data.status == 'WEIGHT_ADJUSTED'
+      ) &&
+      isNonNegNumber(data.karigarObservedWeight) &&
+      isBoundedWeightDiff(data.weightDifference) &&
+      data.karigarResponseNote is string && data.karigarResponseNote.size() <= 500 &&
+      data.ownerResolutionNote is string && data.ownerResolutionNote.size() <= 500 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidReturn(data, ownerUid, returnId) {
+      return data.keys().hasAll([
+        'returnId', 'ownerUid', 'karigarId', 'karigarUid', 'karigarName',
+        'metalType', 'itemName', 'carat', 'karigarWeight', 'karigarWastage',
+        'karigarNotes', 'status', 'ownerVerifiedWeight', 'ownerVerifiedWastage',
+        'ownerNotes', 'linkedTransactionId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'returnId', 'ownerUid', 'karigarId', 'karigarUid', 'karigarName',
+        'metalType', 'itemName', 'carat', 'karigarWeight', 'karigarWastage',
+        'karigarNotes', 'status', 'ownerVerifiedWeight', 'ownerVerifiedWastage',
+        'ownerNotes', 'linkedTransactionId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.returnId == returnId &&
+      data.ownerUid == ownerUid &&
+      isValidId(data.karigarId) &&
+      data.karigarUid is string && data.karigarUid.size() <= 128 &&
+      data.karigarName is string && data.karigarName.size() >= 1 && data.karigarName.size() <= 140 &&
+      isMetalType(data.metalType) &&
+      data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 140 &&
+      data.carat is string && data.carat.size() >= 1 && data.carat.size() <= 60 &&
+      isPosNumber(data.karigarWeight) &&
+      isNonNegNumber(data.karigarWastage) &&
+      data.karigarNotes is string && data.karigarNotes.size() <= 500 &&
+      (
+        data.status == 'PENDING_OWNER_VERIFICATION' ||
+        data.status == 'VERIFIED_ACCEPTED' ||
+        data.status == 'REJECTED'
+      ) &&
+      isNonNegNumber(data.ownerVerifiedWeight) &&
+      isNonNegNumber(data.ownerVerifiedWastage) &&
+      data.ownerNotes is string && data.ownerNotes.size() <= 500 &&
+      data.linkedTransactionId is string && data.linkedTransactionId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidDemand(data, ownerUid, demandId) {
+      return data.keys().hasAll([
+        'demandId', 'ownerUid', 'karigarId', 'karigarUid', 'karigarName',
+        'metalType', 'itemName', 'ornamentName', 'carat', 'requestedWeight',
+        'notes', 'status', 'ownerNote', 'linkedDispatchId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'demandId', 'ownerUid', 'karigarId', 'karigarUid', 'karigarName',
+        'metalType', 'itemName', 'ornamentName', 'carat', 'requestedWeight',
+        'notes', 'status', 'ownerNote', 'linkedDispatchId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.demandId == demandId &&
+      data.ownerUid == ownerUid &&
+      isValidId(data.karigarId) &&
+      data.karigarUid is string && data.karigarUid.size() <= 128 &&
+      data.karigarName is string && data.karigarName.size() >= 1 && data.karigarName.size() <= 140 &&
+      isMetalType(data.metalType) &&
+      data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 120 &&
+      data.ornamentName is string && data.ornamentName.size() <= 140 &&
+      data.carat is string && data.carat.size() >= 1 && data.carat.size() <= 60 &&
+      isPosNumber(data.requestedWeight) &&
+      data.notes is string && data.notes.size() <= 500 &&
+      (
+        data.status == 'PENDING' ||
+        data.status == 'APPROVED_ISSUED' ||
+        data.status == 'REJECTED'
+      ) &&
+      data.ownerNote is string && data.ownerNote.size() <= 500 &&
+      data.linkedDispatchId is string && data.linkedDispatchId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data, ownerUid, notifId) {
+      return data.keys().hasAll([
+        'notifId', 'ownerUid', 'recipientUid', 'recipientRole', 'karigarId',
+        'kind', 'title', 'body', 'refId', 'read', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'notifId', 'ownerUid', 'recipientUid', 'recipientRole', 'karigarId',
+        'kind', 'title', 'body', 'refId', 'read', 'createdAt', 'updatedAt'
+      ]) &&
+      data.notifId == notifId &&
+      data.ownerUid == ownerUid &&
+      data.recipientUid is string && data.recipientUid.size() <= 128 &&
+      (data.recipientRole == 'OWNER' || data.recipientRole == 'KARIGAR') &&
+      isValidId(data.karigarId) &&
+      (
+        data.kind == 'MATERIAL_ISSUED' ||
+        data.kind == 'DISPATCH_ACCEPTED' ||
+        data.kind == 'DISPATCH_REJECTED' ||
+        data.kind == 'WEIGHT_DIFF_REQUESTED' ||
+        data.kind == 'WEIGHT_ADJUSTED' ||
+        data.kind == 'RETURN_SUBMITTED' ||
+        data.kind == 'RETURN_VERIFIED' ||
+        data.kind == 'RETURN_REJECTED' ||
+        data.kind == 'DEMAND_RAISED' ||
+        data.kind == 'DEMAND_APPROVED' ||
+        data.kind == 'DEMAND_REJECTED'
+      ) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+      data.body is string && data.body.size() >= 1 && data.body.size() <= 500 &&
+      data.refId is string && data.refId.size() <= 128 &&
+      data.read is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isBoundKarigarOfWorkshop(ownerUid, karigarId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/workshops/$(ownerUid)/karigars/$(karigarId)) &&
+        get(/databases/$(database)/documents/workshops/$(ownerUid)/karigars/$(karigarId)).data.karigarUid == request.auth.uid;
+    }
+
+    // --- Collection: /otpInvites/{inviteId} (Non-enumerable OTP Lookup) ---
+    match /otpInvites/{inviteId} {
+      allow list: if false;
+
+      allow get: if isVerifiedUser() && isValidId(inviteId) && inviteId.size() >= 32;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(inviteId) &&
+        isValidOtpInvite(incoming(), inviteId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().consumed == false &&
+        incoming().claimedByUid == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/workshops/$(incoming().ownerUid)/karigars/$(incoming().karigarId));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(inviteId) &&
+        isValidOtpInvite(incoming(), inviteId) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().karigarId == existing().karigarId &&
+        incoming().inviteId == existing().inviteId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Owner revokes invite
+          (
+            isWorkshopOwner(existing().ownerUid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['consumed', 'updatedAt'])
+          ) ||
+          // Action 2: Karigar claims unconsumed invite atomically with karigar doc bind
+          (
+            existing().consumed == false &&
+            incoming().consumed == true &&
+            incoming().claimedByUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['consumed', 'claimedByUid', 'updatedAt']) &&
+            getAfter(/databases/$(database)/documents/workshops/$(existing().ownerUid)/karigars/$(existing().karigarId)).data.karigarUid == request.auth.uid
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(inviteId) && isWorkshopOwner(existing().ownerUid);
+    }
+
+    // --- Collection: /workshops/{ownerUid} ---
+    match /workshops/{ownerUid} {
+      allow list: if false;
+
+      allow get: if isVerifiedUser() && isValidId(ownerUid) && isWorkshopOwner(ownerUid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(ownerUid) &&
+        request.auth.uid == ownerUid &&
+        isValidWorkshop(incoming(), ownerUid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(ownerUid) &&
+        isWorkshopOwner(ownerUid) &&
+        isValidWorkshop(incoming(), ownerUid) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'ownerEmail', 'companyName', 'businessAddress', 'mobileNumber', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // --- Subcollection: /workshops/{ownerUid}/karigars/{karigarId} ---
+      match /karigars/{karigarId} {
+        allow list: if isVerifiedUser() && (
+          resource.data.ownerUid == request.auth.uid ||
+          resource.data.karigarUid == request.auth.uid ||
+          isBootstrappedAdmin()
+        );
+
+        allow get: if isVerifiedUser() && isValidId(ownerUid) && isValidId(karigarId) && (
+          isWorkshopOwner(ownerUid) ||
+          existing().karigarUid == request.auth.uid
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(ownerUid) &&
+          isValidId(karigarId) &&
+          isWorkshopOwner(ownerUid) &&
+          isValidKarigar(incoming(), ownerUid, karigarId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/workshops/$(ownerUid));
+
+        allow update: if isVerifiedUser() &&
+          isValidId(ownerUid) &&
+          isValidId(karigarId) &&
+          isValidKarigar(incoming(), ownerUid, karigarId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().karigarId == existing().karigarId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            // Action 1: Owner updates profile, photo, phone, or OTP state
+            (
+              isWorkshopOwner(ownerUid) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'mobileNumber', 'address', 'photoDataUrl',
+                'whatsappNumber', 'emailId', 'otpActive', 'otpExpiresAt',
+                'karigarUid', 'claimedInviteId', 'updatedAt'
+              ])
+            ) ||
+            // Action 2: Karigar binds device account using an unconsumed owner OTP invite
+            (
+              existing().otpActive == true &&
+              incoming().otpActive == false &&
+              isValidId(incoming().claimedInviteId) &&
+              incoming().claimedInviteId.size() >= 32 &&
+              incoming().karigarUid == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['karigarUid', 'claimedInviteId', 'otpActive', 'updatedAt']) &&
+              exists(/databases/$(database)/documents/otpInvites/$(incoming().claimedInviteId)) &&
+              get(/databases/$(database)/documents/otpInvites/$(incoming().claimedInviteId)).data.ownerUid == ownerUid &&
+              get(/databases/$(database)/documents/otpInvites/$(incoming().claimedInviteId)).data.karigarId == karigarId &&
+              get(/databases/$(database)/documents/otpInvites/$(incoming().claimedInviteId)).data.consumed == false &&
+              getAfter(/databases/$(database)/documents/otpInvites/$(incoming().claimedInviteId)).data.consumed == true
+            ) ||
+            // Action 3: Bound Karigar edits ONLY address, WhatsApp number, and Email ID (phone & photo locked)
+            (
+              existing().karigarUid == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'address', 'whatsappNumber', 'emailId', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isVerifiedUser() && isValidId(ownerUid) && isValidId(karigarId) && isWorkshopOwner(ownerUid);
+      }
+
+      // --- Subcollection: /workshops/{ownerUid}/dispatches/{dispatchId} ---
+      match /dispatches/{dispatchId} {
+        allow list: if isVerifiedUser() && (
+          resource.data.ownerUid == request.auth.uid ||
+          resource.data.karigarUid == request.auth.uid ||
+          isBootstrappedAdmin()
+        );
+
+        allow get: if isVerifiedUser() && isValidId(ownerUid) && isValidId(dispatchId) && (
+          isWorkshopOwner(ownerUid) ||
+          existing().karigarUid == request.auth.uid
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(ownerUid) &&
+          isValidId(dispatchId) &&
+          isWorkshopOwner(ownerUid) &&
+          isValidDispatch(incoming(), ownerUid, dispatchId) &&
+          incoming().status == 'PENDING_ACCEPTANCE' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/workshops/$(ownerUid)/karigars/$(incoming().karigarId));
+
+        allow update: if isVerifiedUser() &&
+          isValidId(ownerUid) &&
+          isValidId(dispatchId) &&
+          isValidDispatch(incoming(), ownerUid, dispatchId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().dispatchId == existing().dispatchId &&
+          incoming().transactionId == existing().transactionId &&
+          incoming().karigarId == existing().karigarId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            // Action 1: Owner resolves weight difference / updates karigarUid binding
+            (
+              isWorkshopOwner(ownerUid) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'karigarUid', 'issuedWeight', 'status', 'weightDifference',
+                'ownerResolutionNote', 'updatedAt'
+              ])
+            ) ||
+            // Action 2: Bound Karigar verifies pending material (Accept / Reject / Weight Difference)
+            (
+              existing().karigarUid == request.auth.uid &&
+              existing().status == 'PENDING_ACCEPTANCE' &&
+              (
+                incoming().status == 'ACCEPTED' ||
+                incoming().status == 'REJECTED' ||
+                incoming().status == 'WEIGHT_DIFF_REQUESTED'
+              ) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'karigarObservedWeight', 'weightDifference',
+                'karigarResponseNote', 'updatedAt'
+              ]) &&
+              isBoundKarigarOfWorkshop(ownerUid, existing().karigarId)
+            )
+          );
+
+        allow delete: if isVerifiedUser() && isValidId(ownerUid) && isValidId(dispatchId) && isWorkshopOwner(ownerUid);
+      }
+
+      // --- Subcollection: /workshops/{ownerUid}/returns/{returnId} ---
+      match /returns/{returnId} {
+        allow list: if isVerifiedUser() && (
+          resource.data.ownerUid == request.auth.uid ||
+          resource.data.karigarUid == request.auth.uid ||
+          isBootstrappedAdmin()
+        );
+
+        allow get: if isVerifiedUser() && isValidId(ownerUid) && isValidId(returnId) && (
+          isWorkshopOwner(ownerUid) ||
+          existing().karigarUid == request.auth.uid
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(ownerUid) &&
+          isValidId(returnId) &&
+          isValidReturn(incoming(), ownerUid, returnId) &&
+          incoming().status == 'PENDING_OWNER_VERIFICATION' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time && (
+            isWorkshopOwner(ownerUid) ||
+            (
+              incoming().karigarUid == request.auth.uid &&
+              isBoundKarigarOfWorkshop(ownerUid, incoming().karigarId)
+            )
+          );
+
+        allow update: if isVerifiedUser() &&
+          isValidId(ownerUid) &&
+          isValidId(returnId) &&
+          isWorkshopOwner(ownerUid) &&
+          isValidReturn(incoming(), ownerUid, returnId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().returnId == existing().returnId &&
+          incoming().karigarId == existing().karigarId &&
+          incoming().karigarUid == existing().karigarUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (existing().status == 'PENDING_OWNER_VERIFICATION' || isAdmin()) &&
+          (incoming().status == 'VERIFIED_ACCEPTED' || incoming().status == 'REJECTED') &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'ownerVerifiedWeight', 'ownerVerifiedWastage',
+            'ownerNotes', 'linkedTransactionId', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedUser() && isValidId(ownerUid) && isValidId(returnId) && isWorkshopOwner(ownerUid);
+      }
+
+      // --- Subcollection: /workshops/{ownerUid}/demands/{demandId} ---
+      match /demands/{demandId} {
+        allow list: if isVerifiedUser() && (
+          resource.data.ownerUid == request.auth.uid ||
+          resource.data.karigarUid == request.auth.uid ||
+          isBootstrappedAdmin()
+        );
+
+        allow get: if isVerifiedUser() && isValidId(ownerUid) && isValidId(demandId) && (
+          isWorkshopOwner(ownerUid) ||
+          existing().karigarUid == request.auth.uid
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(ownerUid) &&
+          isValidId(demandId) &&
+          isValidDemand(incoming(), ownerUid, demandId) &&
+          incoming().status == 'PENDING' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time && (
+            isWorkshopOwner(ownerUid) ||
+            (
+              incoming().karigarUid == request.auth.uid &&
+              isBoundKarigarOfWorkshop(ownerUid, incoming().karigarId)
+            )
+          );
+
+        allow update: if isVerifiedUser() &&
+          isValidId(ownerUid) &&
+          isValidId(demandId) &&
+          isWorkshopOwner(ownerUid) &&
+          isValidDemand(incoming(), ownerUid, demandId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().demandId == existing().demandId &&
+          incoming().karigarId == existing().karigarId &&
+          incoming().karigarUid == existing().karigarUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (existing().status == 'PENDING' || isAdmin()) &&
+          (incoming().status == 'APPROVED_ISSUED' || incoming().status == 'REJECTED') &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'ownerNote', 'linkedDispatchId', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedUser() && isValidId(ownerUid) && isValidId(demandId) && isWorkshopOwner(ownerUid);
+      }
+
+      // --- Subcollection: /workshops/{ownerUid}/notifications/{notifId} ---
+      match /notifications/{notifId} {
+        allow list: if isVerifiedUser() && (
+          resource.data.ownerUid == request.auth.uid ||
+          resource.data.recipientUid == request.auth.uid ||
+          isBootstrappedAdmin()
+        );
+
+        allow get: if isVerifiedUser() && isValidId(ownerUid) && isValidId(notifId) && (
+          isWorkshopOwner(ownerUid) ||
+          existing().recipientUid == request.auth.uid
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(ownerUid) &&
+          isValidId(notifId) &&
+          isValidNotification(incoming(), ownerUid, notifId) &&
+          incoming().read == false &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time && (
+            isWorkshopOwner(ownerUid) ||
+            (
+              incoming().recipientRole == 'OWNER' &&
+              incoming().recipientUid == ownerUid &&
+              isBoundKarigarOfWorkshop(ownerUid, incoming().karigarId)
+            )
+          );
+
+        allow update: if isVerifiedUser() &&
+          isValidId(ownerUid) &&
+          isValidId(notifId) &&
+          isValidNotification(incoming(), ownerUid, notifId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().notifId == existing().notifId &&
+          incoming().recipientUid == existing().recipientUid &&
+          incoming().karigarId == existing().karigarId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (isWorkshopOwner(ownerUid) || existing().recipientUid == request.auth.uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+
+        allow delete: if isVerifiedUser() && isValidId(ownerUid) && isValidId(notifId) && isWorkshopOwner(ownerUid);
+      }
+    }
+  }
+}

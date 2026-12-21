@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "KaratLedger — Jewellery Manufacturing & Karigar Ledger",
+  "short_name": "KaratLedger",
+  "description": "Offline-first jewellery manufacturing operations and strictly metal-segregated gold and silver ledger with live Karigar companion sync.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#14181F",
+  "background_color": "#F6F7F9",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

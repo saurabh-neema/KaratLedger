@@ -1,0 +1,6 @@
+{
+  "name": "KaratLedger",
+  "description": "Offline-first jewellery manufacturing operations and metal-segregated gold and silver ledger for orders, karigar accounts, enameling, and machining workflows.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

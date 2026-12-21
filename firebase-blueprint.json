@@ -1,0 +1,201 @@
+{
+  "entities": {
+    "Workshop": {
+      "title": "Workshop",
+      "description": "Owner jewellery manufacturing unit profile and cloud sync root.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "businessAddress": { "type": "string", "maxLength": 400 },
+        "mobileNumber": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "ownerEmail", "companyName", "businessAddress", "mobileNumber", "createdAt", "updatedAt"]
+    },
+    "KarigarAccount": {
+      "title": "KarigarAccount",
+      "description": "Goldsmith profile managed by workshop owner; phone number and photo are strictly owner-controlled while address, WhatsApp number, and email ID can be updated by the bound karigar.",
+      "type": "object",
+      "properties": {
+        "karigarId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "karigarUid": { "type": "string", "maxLength": 128 },
+        "claimedInviteId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "mobileNumber": { "type": "string", "minLength": 10, "maxLength": 30 },
+        "address": { "type": "string", "maxLength": 400 },
+        "photoDataUrl": { "type": "string", "maxLength": 180000 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "emailId": { "type": "string", "maxLength": 200 },
+        "otpActive": { "type": "boolean" },
+        "otpExpiresAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["karigarId", "ownerUid", "karigarUid", "claimedInviteId", "name", "mobileNumber", "address", "photoDataUrl", "whatsappNumber", "emailId", "otpActive", "otpExpiresAt", "createdAt", "updatedAt"]
+    },
+    "OtpInvite": {
+      "title": "OtpInvite",
+      "description": "Hash-keyed owner-generated OTP login invite allowing a karigar who knows their phone number and owner OTP to bind their device account without exposing an enumerable list.",
+      "type": "object",
+      "properties": {
+        "inviteId": { "type": "string", "minLength": 32, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "karigarId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "consumed": { "type": "boolean" },
+        "claimedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["inviteId", "ownerUid", "karigarId", "companyName", "expiresAt", "consumed", "claimedByUid", "createdAt", "updatedAt"]
+    },
+    "MaterialDispatch": {
+      "title": "MaterialDispatch",
+      "description": "Material issued by the owner to a karigar awaiting weight and carat verification on the karigar's phone.",
+      "type": "object",
+      "properties": {
+        "dispatchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "transactionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "karigarId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "karigarUid": { "type": "string", "maxLength": 128 },
+        "karigarName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "metalType": { "type": "string", "enum": ["GOLD", "SILVER"] },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ornamentName": { "type": "string", "maxLength": 140 },
+        "carat": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "issuedWeight": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "transactionDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["PENDING_ACCEPTANCE", "ACCEPTED", "REJECTED", "WEIGHT_DIFF_REQUESTED", "WEIGHT_ADJUSTED"] },
+        "karigarObservedWeight": { "type": "number" },
+        "weightDifference": { "type": "number" },
+        "karigarResponseNote": { "type": "string", "maxLength": 500 },
+        "ownerResolutionNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dispatchId", "transactionId", "ownerUid", "karigarId", "karigarUid", "karigarName", "metalType", "itemName", "ornamentName", "carat", "issuedWeight", "notes", "transactionDate", "status", "karigarObservedWeight", "weightDifference", "karigarResponseNote", "ownerResolutionNote", "createdAt", "updatedAt"]
+    },
+    "KarigarReturn": {
+      "title": "KarigarReturn",
+      "description": "Finished ornament or metal return sent by a karigar with caratage, weight, and wastage charge for owner verification and wastage adjustment before acceptance.",
+      "type": "object",
+      "properties": {
+        "returnId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "karigarId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "karigarUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "karigarName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "metalType": { "type": "string", "enum": ["GOLD", "SILVER"] },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "carat": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "karigarWeight": { "type": "number" },
+        "karigarWastage": { "type": "number" },
+        "karigarNotes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["PENDING_OWNER_VERIFICATION", "VERIFIED_ACCEPTED", "REJECTED"] },
+        "ownerVerifiedWeight": { "type": "number" },
+        "ownerVerifiedWastage": { "type": "number" },
+        "ownerNotes": { "type": "string", "maxLength": 500 },
+        "linkedTransactionId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["returnId", "ownerUid", "karigarId", "karigarUid", "karigarName", "metalType", "itemName", "carat", "karigarWeight", "karigarWastage", "karigarNotes", "status", "ownerVerifiedWeight", "ownerVerifiedWastage", "ownerNotes", "linkedTransactionId", "createdAt", "updatedAt"]
+    },
+    "MaterialDemand": {
+      "title": "MaterialDemand",
+      "description": "Material demand raised by a karigar requesting gold or silver metal of a specified caratage and weight.",
+      "type": "object",
+      "properties": {
+        "demandId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "karigarId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "karigarUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "karigarName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "metalType": { "type": "string", "enum": ["GOLD", "SILVER"] },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ornamentName": { "type": "string", "maxLength": 140 },
+        "carat": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "requestedWeight": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED_ISSUED", "REJECTED"] },
+        "ownerNote": { "type": "string", "maxLength": 500 },
+        "linkedDispatchId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["demandId", "ownerUid", "karigarId", "karigarUid", "karigarName", "metalType", "itemName", "ornamentName", "carat", "requestedWeight", "notes", "status", "ownerNote", "linkedDispatchId", "createdAt", "updatedAt"]
+    },
+    "SyncNotification": {
+      "title": "SyncNotification",
+      "description": "Real-time notification event delivered between workshop owner and bound karigar.",
+      "type": "object",
+      "properties": {
+        "notifId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientUid": { "type": "string", "maxLength": 128 },
+        "recipientRole": { "type": "string", "enum": ["OWNER", "KARIGAR"] },
+        "karigarId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "MATERIAL_ISSUED",
+            "DISPATCH_ACCEPTED",
+            "DISPATCH_REJECTED",
+            "WEIGHT_DIFF_REQUESTED",
+            "WEIGHT_ADJUSTED",
+            "RETURN_SUBMITTED",
+            "RETURN_VERIFIED",
+            "RETURN_REJECTED",
+            "DEMAND_RAISED",
+            "DEMAND_APPROVED",
+            "DEMAND_REJECTED"
+          ]
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "refId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notifId", "ownerUid", "recipientUid", "recipientRole", "karigarId", "kind", "title", "body", "refId", "read", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/workshops/{ownerUid}": {
+      "schema": { "$ref": "#/entities/Workshop" },
+      "description": "Root workshop document owned by the jewellery unit owner."
+    },
+    "/workshops/{ownerUid}/karigars/{karigarId}": {
+      "schema": { "$ref": "#/entities/KarigarAccount" },
+      "description": "Goldsmith profiles linked to the workshop with strict owner control over phone number and photo."
+    },
+    "/otpInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/OtpInvite" },
+      "description": "Non-enumerable SHA-256 keyed OTP invites for karigar onboarding."
+    },
+    "/workshops/{ownerUid}/dispatches/{dispatchId}": {
+      "schema": { "$ref": "#/entities/MaterialDispatch" },
+      "description": "Material issues sent by the owner for karigar weight and carat acceptance."
+    },
+    "/workshops/{ownerUid}/returns/{returnId}": {
+      "schema": { "$ref": "#/entities/KarigarReturn" },
+      "description": "Item and material returns submitted by karigars for owner verification and wastage adjustment."
+    },
+    "/workshops/{ownerUid}/demands/{demandId}": {
+      "schema": { "$ref": "#/entities/MaterialDemand" },
+      "description": "Material demands submitted by karigars for owner approval."
+    },
+    "/workshops/{ownerUid}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/SyncNotification" },
+      "description": "Bi-directional real-time notifications between owner and karigar devices."
+    }
+  }
+}
